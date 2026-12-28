@@ -103,7 +103,8 @@ def build_manifest(model, run, solver='cbc', status='unknown', objective=None, r
                    started_at=None, finished_at=None):
     run_path = model.run_path(run)
     csv_dir = run_path / 'csv'
-    result_tables = sorted(csv_dir.glob('*.csv')) if csv_dir.is_dir() else []
+    # WindowsPath ordering folds case. Preserve the same digest in ZIP transfers.
+    result_tables = sorted(csv_dir.glob('*.csv'), key=lambda p: p.name) if csv_dir.is_dir() else []
     return {
         'run': run,
         'solver': solver,

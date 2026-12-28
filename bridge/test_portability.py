@@ -1,4 +1,6 @@
 """Native checks that need no desktop installation or downloaded model."""
+import asyncio
+import hashlib
 import os
 import platform
 import subprocess
@@ -18,6 +20,11 @@ from workspace import Model, Workspace, label, move_new, write
 
 
 class PlatformTests(unittest.TestCase):
+    def test_formulation_matches_upstream_on_every_host(self):
+        path = test_bridge.ROOT / 'WebAPP/SOLVERs/model.v.5.7.txt'
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                         '8d4defee762a6604e666d7171a5c9e7326a6d409c7e991d9991d77fd50357df9')
+
     def test_case_insensitive_glob_excludes_run_metadata(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -101,9 +108,18 @@ class NativeStudy(unittest.IsolatedAsyncioTestCase):
             await self.call('close_model', expected_revision=self.rev)
             result = await self.call('import_backup', name='Sample')
             self.assertEqual(result['model'], 'Sample')
+            self.assertTrue((await self.call('run_manifest', run='REF'))['saved_matches_current'])
             job = await self.call('submit_solve', runs=['REF'], solver='glpk', expected_revision=result['revision'],
                                   scheduled_at=test_durable_jobs.later(3))
         # No server connection remains to advance the queue or launch a replacement.
         batch = await self.until(job['job_id'], lambda state: state['status'] == 'completed', timeout=60)
         self.assertEqual(batch['attempt'], 1)
         self.assertAlmostEqual(batch['results'][0]['objective'], solved['objective'], places=5)
+        # The record is committed before the worker's last queue scan. Windows
+        # also keeps the inherited slot open until the venv launcher exits.
+        root = self.folder(job['job_id']).parent
+        async with asyncio.timeout(15):
+            for name in ('slot-0.lock', 'dispatch.lock'):
+                while (lease := claim(root / name)) is None:
+                    await asyncio.sleep(.05)
+                lease.close()

@@ -1,4 +1,4 @@
-"""Exercise the actual MCP transport, MUIO services and installed Linux solvers."""
+"""Exercise the actual MCP transport, MUIO services and installed solvers."""
 import asyncio
 import hashlib
 import json
@@ -27,6 +27,9 @@ def digest(folder):
 class BridgeTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        BridgeTest.seed_demo(self)
+
+    def seed_demo(self):
         self.store = self.home / 'muio/DataStorage'
         seed = ROOT / 'WebAPP/DataStorage'
         shutil.copytree(seed / DEMO, self.store / DEMO)

@@ -1,0 +1,5 @@
+# Preserve upstream bytes across checkouts: the formulation is fingerprinted.
+/WebAPP/SOLVERs/model.v.5.7.txt -text
+/WebAPP/DataStorage/*.json -text
+/bridge/run text eol=lf
+/bridge/setup text eol=lf

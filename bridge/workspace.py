@@ -255,7 +255,7 @@ class Model:
         """Digest only this run's data; adjacent runs share the same pivot files."""
         digest = hashlib.sha256()
         paths = {stamp for (name, _), stamps in self.result_index().items() if name == run for stamp in stamps}
-        for stamp in sorted(paths):
+        for stamp in sorted(paths, key=lambda item: item[0].name):
             rows = {var: runs[run] for var, runs in _table(stamp).items() if run in runs}
             digest.update(json.dumps([stamp[0].name, rows], sort_keys=True, allow_nan=False).encode())
         return digest.hexdigest() if paths else None

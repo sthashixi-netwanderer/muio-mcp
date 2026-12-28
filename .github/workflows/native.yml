@@ -38,7 +38,7 @@ jobs:
         run: ./.muio/mcp-env/Scripts/python.exe -B -m unittest discover -s bridge -p test_portability.py -v
       - if: runner.os != 'Windows'
         run: ${{ runner.os == 'Linux' && '.linux' || '.muio' }}/mcp-env/bin/python -B -m unittest discover -s bridge -p test_portability.py -v
-      - name: Check installed command and reference
+      - name: Check installation, reference, offline consent and research workflows
         shell: bash
         run: |
           case "$RUNNER_OS" in
@@ -47,3 +47,6 @@ jobs:
             *) python=.muio/mcp-env/bin/python ;;
           esac
           "$python" -B -m unittest discover -s bridge -p test_mcp_docs.py -v
+          "$python" -B -m unittest discover -s bridge -p test_research.py -k Consent -v
+          "$python" -B -m unittest discover -s bridge -p test_phase_two.py -v \
+            -k calibration -k refinement -k package -k crosscheck -k demand -k branch -k uncertainty

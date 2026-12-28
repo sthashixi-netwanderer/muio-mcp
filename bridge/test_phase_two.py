@@ -3,16 +3,20 @@ import unittest
 import subprocess
 import sys
 import os
+import tempfile
 from pathlib import Path
 
 import test_bridge
 import test_metrics
+from setup import BASE
 from test_metrics import connected
 from workspace import read, write
 
 
 class ResearchTools(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = test_bridge.BridgeTest.asyncSetUp
+    async def asyncSetUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
     connect = test_bridge.BridgeTest.connect
     call = test_bridge.BridgeTest.call
     error = test_bridge.BridgeTest.error
@@ -87,6 +91,7 @@ class ResearchTools(unittest.IsolatedAsyncioTestCase):
 
     @connected
     async def test_input_pricing_and_allocation(self):
+        test_bridge.BridgeTest.seed_demo(self)
         file = test_metrics.Metrics.fixture(self)
         tables = read(file)
         tables['UBT_y'] = {'REF':[dict(Tech='STGIN', Comm='ELC002', MoId=1, **{'2020':3.3})]}
@@ -117,9 +122,11 @@ class ResearchTools(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(check['valid'])
         check = await self.call('verify_research_package', package_id=package['package_id'], manifest_sha256='0'*64)
         self.assertEqual(check['mismatches'], ['study_manifest.json'])
+        env = dict(os.environ, PATH=str(BASE/'bin') + os.pathsep + os.environ['PATH'])
+        if sys.platform.startswith('linux'):
+            env['LD_LIBRARY_PATH'] = str(BASE/'lib') + ':' + (os.getenv('LD_LIBRARY_PATH') or '/usr/lib')
         result = subprocess.run([sys.executable, 'reproduce.py', '--solve'], cwd=root, capture_output=True,
-                                text=True, timeout=45, env=dict(os.environ, PATH=str(test_bridge.ROOT/'.linux/bin')+':'+os.environ['PATH'],
-                                                               LD_LIBRARY_PATH=str(test_bridge.ROOT/'.linux/lib')))
+                                text=True, timeout=45, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('REF: reproduced', result.stdout)
         self.assertIn('CHECK: reproduced', result.stdout)
