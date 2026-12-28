@@ -179,6 +179,11 @@ def _spawn(slot):
     if os.name != 'nt':
         return subprocess.Popen([*args, str(slot.fileno())], pass_fds=(slot.fileno(),), start_new_session=True, **streams)
     import msvcrt
+    # Follow CPython's multiprocessing.popen_spawn_win32. The venv redirector
+    # otherwise retains a second copy of the slot past the final queue scan.
+    if sys.executable != sys._base_executable:
+        args[0] = sys._base_executable
+        streams['env'] = dict(os.environ, __PYVENV_LAUNCHER__=sys.executable)
     handle = msvcrt.get_osfhandle(slot.fileno())
     startup = subprocess.STARTUPINFO(lpAttributeList={'handle_list': [handle]})
     os.set_handle_inheritable(handle, True)

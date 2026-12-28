@@ -29,7 +29,7 @@ uv run --no-project --python 3.11 bridge/setup.py
 
 Setup detects the OS and CPU architecture, checks the solver paths, installs [pinned packages](bridge/requirements.txt) into `.muio/mcp-env` (`.linux/mcp-env` on Linux), and probes the server in a temporary profile. **Use the `command` and `args` on the final line** to register your agent. Keep the checkout in place. On macOS and Linux you can also run `./bridge/setup`. Add `--check` to check an existing installation.
 
-The [native tests](bridge/test_portability.py) cover stdio, both solvers, worker locks, publication and ZIP transfer. Other Unix variants are unverified. On a host without exclusive file publication, affected operations stop to protect existing studies. Check `system_health` for the actual profile, solver versions and platform capabilities.
+The [native checks](.github/workflows/native.yml) run on Windows x64, macOS arm64 and Ubuntu x64. They cover stdio, both solvers, detached jobs, publication, ZIP round trips, calibration, uncertainty analysis and research package replay. Consent tests use offline responses. Other systems and CPU architectures are unverified. On a host without exclusive file publication, affected operations stop to protect existing studies. Check `system_health` for the actual profile, solver versions and platform capabilities.
 
 ## Connect a coding agent
 

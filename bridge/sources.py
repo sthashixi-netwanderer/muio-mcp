@@ -46,7 +46,8 @@ def consent_command(message):
     if sys.platform == 'win32':
         script = ('import ctypes,sys; r=ctypes.windll.user32.MessageBoxW(None,sys.argv[1],'
                   '"MUIO data request — allow once?",0x124); sys.exit(0 if r==6 else 1)')
-        return [sys.executable, '-I', '-c', script, message]
+        # Launch the standard-library helper directly so timeout closes the dialog.
+        return [sys._base_executable, '-I', '-c', script, message]
     if sys.platform == 'darwin':
         script = '''on run argv
         display dialog (item 1 of argv) with title "MUIO data request" buttons {"Decline", "Allow once"} default button "Decline" cancel button "Decline" giving up after 120

@@ -6,6 +6,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import AsyncExitStack
 from pathlib import Path
@@ -99,7 +100,6 @@ end = time.monotonic() + 15
 while not Path('done').exists() and time.monotonic() < end:
     time.sleep(.02)
 ''')
-            import time
             lock = root / 'slot.lock'
             with claim(lock) as lease, patch('workspace.ROOT', root):
                 worker = jobs._spawn(lease)
@@ -152,8 +152,7 @@ class NativeStudy(unittest.IsolatedAsyncioTestCase):
         batch = await self.until(job['job_id'], lambda state: state['status'] == 'completed', timeout=60)
         self.assertEqual(batch['attempt'], 1)
         self.assertAlmostEqual(batch['results'][0]['objective'], solved['objective'], places=5)
-        # The record is committed before the worker's last queue scan. Windows
-        # also keeps the inherited slot open until the venv launcher exits.
+        # The record is committed before the worker's last queue scan.
         root = self.folder(job['job_id']).parent
         async with asyncio.timeout(15):
             for name in ('slot-0.lock', 'dispatch.lock'):
