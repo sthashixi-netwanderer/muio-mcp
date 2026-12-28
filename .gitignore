@@ -1,0 +1,27 @@
+# Virtual environments, native solvers and generated files
+/.linux/
+/.venv/
+/dist/
+__pycache__/
+*.py[cod]
+*.log
+.mimosa/
+.code-review-graph/
+.env*
+node_modules/
+
+# Local clients and private profiles
+/.claude/
+/.mcp.json
+/.cursor/
+/.vscode/
+/opencode.json*
+/.demo-profile/
+/WebAPP/DataStorage/*
+!/WebAPP/DataStorage/Parameters.json
+!/WebAPP/DataStorage/Variables.json
+!/WebAPP/DataStorage/Duals.json
+!/WebAPP/DataStorage/Indicators.json
+*.zip
+*.exe
+*.AppImage

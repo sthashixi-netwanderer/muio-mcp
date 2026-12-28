@@ -1,0 +1,86 @@
+[
+  {
+    "action": "Home, search, pick and switch models",
+    "routes": ["/", "/getCases", "/getDesc", "/getSession", "/setSession"],
+    "tools": ["list_models", "open_model", "configuration", "close_model", "inspect_model", "status", "system_health"],
+    "scope": "One snapshot per chat. Browser selection is private to the desktop."
+  },
+  {
+    "action": "Create, duplicate, edit, rename and delete models, maintain sets and links",
+    "routes": ["/saveCase", "/copyCase", "/deleteCase"],
+    "tools": ["configuration", "describe_model", "add_scenario", "publish", "create_model", "add_technology", "clone_technology", "add_commodity", "add_emission", "add_storage", "connect_technology", "add_constraint", "extend_years", "configure_timeslices"],
+    "scope": "Build, extend, and clone technologies in private studies. Rename or delete existing desktop models in the desktop."
+  },
+  {
+    "action": "Parameter, variable, indicator and dual metadata, default values, rules and formulas",
+    "routes": ["/getParamFile", "/saveParamFile"],
+    "tools": ["metadata", "inventory", "search_parameters", "search_entities", "describe_parameter"],
+    "scope": "Search and describe catalog metadata and entities by words or codes. Global settings and rule editors stay in the desktop."
+  },
+  {
+    "action": "Generated input grids, scenario overrides, paste, clear and cross-parameter views by technology, commodity and emission",
+    "routes": ["/updateData", "/viewData", "/viewTEData", "/updateViewData", "/updateTEViewData"],
+    "tools": ["parameter", "edit_parameter", "effective_parameter", "diff_scenarios", "diff_runs", "explain_override", "transform_parameter", "batch_edit"],
+    "scope": "Read raw and effective grids with provenance, diff scenarios/runs, and preview or apply atomic filtered transformations. Excel clipboard actions use the desktop."
+  },
+  {
+    "action": "Scenario order, run creation, activation, update, deletion and cleanup",
+    "routes": ["/saveScOrder", "/createCaseRun", "/updateCaseRun", "/deleteCaseRun", "/deleteScenarioCaseRuns", "/cleanUp"],
+    "tools": ["add_scenario", "list_runs", "set_run", "branch_scenario", "merge_scenarios"],
+    "scope": "Order active scenarios per run. Global ordering, deletion, renaming and manual cleanup use the desktop."
+  },
+  {
+    "action": "Generate, inspect, validate, solve, review solver output and batch runs",
+    "routes": ["/generateDataFile", "/readDataFile", "/readModelFile", "/readLogFile", "/validateInputs", "/run", "/batchRun", "/downloadDataFile", "/downloadResultsFile"],
+    "tools": ["generate", "read_text", "validate", "solve", "batch_solve", "diagnose", "diagnose_model", "diagnose_infeasibility", "assess_model_quality", "historical_calibration", "submit_solve", "solve_batch", "list_jobs", "job_status", "job_logs", "job_trials", "cancel_job", "pause_job", "resume_job", "retry_job", "run_manifest"],
+    "scope": "Atomic synchronous batches and persisted background jobs on isolated snapshots, validation, diagnostics, solver reports, and reproducibility manifests. Application logs use the desktop."
+  },
+  {
+    "action": "Results, compare runs, pivot, charts, save and manage layouts",
+    "routes": ["/resultsExists", "/getResultCSV", "/getResultData", "/saveView", "/updateViews"],
+    "tools": ["list_runs", "results", "compare_runs", "compare_results", "query_results", "energy_balance", "renewable_share", "emission_intensity", "capacity_mix", "generation_mix", "technology_cost", "marginal_analysis", "abatement_cost", "energy_dependency", "stranded_capacity", "technology_utilization", "economic_breakdown", "levelized_cost", "pareto_frontier", "views", "save_view", "energy_network", "export_report", "export_dashboard", "export_experiment_figure"],
+    "scope": "Query and aggregate pivots locally, compare runs/metrics, compute documented energy analytics, export reports, and save layouts. Interactive pivots and layout deletion use the desktop."
+  },
+  {
+    "action": "Parameter sweeps, policy targets and uncertainty studies",
+    "routes": [], "tools": ["sensitivity_analysis", "monte_carlo", "find_break_even", "experiment", "experiment_statistics", "pareto_sweep", "preview_policy", "apply_policy", "policy_history", "policy_changes"],
+    "scope": "Preview, run independent CBC trials on temporary copies, search break-even points, run seeded Monte Carlo studies, and retain experiment records with manifests."
+  },
+  {
+    "action": "Study history and recovery",
+    "routes": [], "tools": ["history", "checkpoint", "create_checkpoint", "list_checkpoints", "restore_checkpoint", "compare_checkpoint", "undo", "redo", "save_workspace", "resume_workspace"],
+    "scope": "Persistent named checkpoints/workspaces and session undo/redo. Uncheckpointed working copies still expire on disconnect."
+  },
+  {
+    "action": "Research methods and reproducibility",
+    "routes": [],
+    "tools": ["solver_diagnostics", "preview_calibration", "run_calibration", "calibration_results", "apply_calibration", "project_finance", "scenario_costs", "adaptive_pareto", "nexus_analysis", "global_sensitivity", "decision_analysis", "export_research_figure", "export_research_package", "verify_research_package"],
+    "scope": "Validate numerical results, fit in isolation, compare scenarios and export auditable studies."
+  },
+  {
+    "action": "External data and source records",
+    "routes": [], "tools": ["data_sources", "search_data_sources", "preview_source", "retrieve_data", "stage_values", "dataset_quality", "compare_datasets", "preview_import", "apply_import", "provenance"],
+    "scope": "Show the source and query, request user consent for each download, then preview and apply a separate model import."
+  },
+  {
+    "action": "Model backups, ZIP restore, legacy templates, CSV downloads, Excel upload and export",
+    "routes": ["/backupCase", "/uploadCase", "/uploadCaseUnchunked_old", "/uploadXls", "/importTemplate", "/prepareCSV", "/downloadCSV", "/downloadCSVFile", "/downloadFile"],
+    "tools": ["export_backup", "list_backups", "import_backup"],
+    "scope": "MUIO 5.7 ZIP including existing solver CSVs. Report CSV export is available through export_report; workbook upload and legacy migration use the desktop."
+  },
+  {
+    "action": "MCP resources and prompts",
+    "routes": [], "tools": [],
+    "scope": "Resources muio://model/summary, muio://model/configuration, muio://model/technologies, muio://model/scenarios, muio://parameters/{parameter}, muio://runs/{run}/results, muio://runs/{run}/validation, muio://workspace/history, muio://documentation; prompts explain_model, audit_model, compare_scenarios, investigate_infeasibility, perform_sensitivity_analysis, prepare_research_report, evaluate_renewable_target."
+  },
+  {
+    "action": "Remote synchronization and legacy test route",
+    "routes": ["/initSyncS3", "/deleteResultsPreSync", "/uploadSync", "/deleteSync", "/updateSync", "/updateSyncParamFile", "/myfunc"],
+    "tools": [],
+    "scope": "Excluded from the local bridge."
+  },
+  {
+    "action": "Navigation, settings, styling, sounds, keyboard controls and help",
+    "routes": [], "tools": [], "scope": "Desktop only."
+  }
+]

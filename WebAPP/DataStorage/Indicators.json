@@ -1,0 +1,34 @@
+{
+    "RYC": [
+        {
+            "id": "PI_i",
+            "value": "Indicator - Production Intensity",
+            "name": "IND_ProductionIntensity",
+            "setrelation": [
+                "r",
+                "f",
+                "y"
+            ],
+            "unitRule": {
+                "cat": [
+                    {
+                        "var": "CommUnit"
+                    }
+                ]
+            },
+            "formulaRule": {
+                "cat": [
+                    {
+                        "var": "PBT"
+                    },
+                    {
+                        "var": "divide"
+                    },
+                    {
+                        "var": "TATABM"
+                    }
+                ]
+            }
+        }
+    ]
+}

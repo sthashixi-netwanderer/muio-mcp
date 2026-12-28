@@ -1,0 +1,13 @@
+MUIO MCP is an independent community integration for MUIO 5.7.
+
+This distribution includes work by the MUIO developers and contributors
+from https://github.com/OSeMOSYS/MUIO (Apache License 2.0).
+
+API Python sources, WebAPP/SOLVERs/model.v.5.7.txt and the Parameters and
+Variables catalogs derive from commit b2c75842871cf83fba9f639ee464a48645ff352f.
+The Duals and Indicators catalogs come from the MUIO v5.7 release.
+Local changes to the Python backend are marked in the modified files.
+
+The upstream THIRD_PARTY_LICENSES.md is retained for context. This repository
+does not distribute the desktop UI, commercial widgets, installers, example
+studies or solver binaries. Dependencies retain their respective licenses.
