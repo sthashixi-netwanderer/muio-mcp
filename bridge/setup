@@ -1,65 +1,7 @@
 #!/usr/bin/env bash
-# Prepare only the checkout's bridge environment. Linux dependencies are separate.
 set -euo pipefail
-umask 077
-cd "$(dirname "$(dirname "$(realpath "$0")")")"
-die() { printf '%s\n' "$*" >&2; exit 1; }
-usage='Usage: ./bridge/setup [--check]'
-[[ $# -le 1 ]] || die "$usage"
-case ${1-} in
-  --help|-h) printf '%s\n' "$usage"; exit 0 ;;
-  --check|'') ;;
-  *) die "$usage" ;;
-esac
-
-envdir=.linux/mcp-env
-python=$envdir/bin/python
-for dir in .linux "$envdir" "$envdir/bin" "$envdir/lib"; do
-  [[ ! -L $dir ]] || die "Refusing symlink $dir; use a dedicated $envdir directory."
-done
-if [[ -e $envdir && ! -f $envdir/pyvenv.cfg ]]; then
-  die "Refusing to overwrite $envdir: no virtual environment found."
+here=$(cd -P "$(dirname "$0")" && pwd)
+if command -v python3 >/dev/null; then
+  exec python3 -IB "$here/setup.py" "$@"
 fi
-command -v uv >/dev/null || die 'Install uv before setting up the bridge.'
-[[ -x bridge/run ]] || die 'Missing executable bridge/run. Check the checkout and its permissions.'
-for file in WebAPP/DataStorage/{Parameters,Variables,Duals,Indicators}.json WebAPP/SOLVERs/model.v.5.7.txt; do
-  [[ -r $file ]] || die "Missing $file. Restore it from the muio-mcp checkout."
-done
-export PATH="$PWD/.linux/bin:$PATH"
-export LD_LIBRARY_PATH="$PWD/.linux/lib:${LD_LIBRARY_PATH:-/usr/lib}"
-glpsol --version >/dev/null || die 'Install GLPK (glpsol) on PATH. See README.md.'
-cbc -stop >/dev/null || die 'Install CBC (cbc) on PATH. See README.md.'
-
-# Do not redirect installs into an activated environment or a custom prefix.
-unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT UV_TARGET UV_PREFIX UV_SYSTEM_PYTHON PYTHONHOME PYTHONPATH
-if [[ ! -e $envdir ]]; then
-  [[ ${1-} != --check ]] || die 'Missing .linux/mcp-env. Run ./bridge/setup first.'
-  uv --no-config venv --python 3.11 "$envdir"
-fi
-"$python" -IB -c '
-import sys
-from pathlib import Path
-if (sys.version_info[:2] != (3, 11) or sys.prefix == sys.base_prefix
-        or Path(sys.prefix).resolve() != Path(".linux/mcp-env").absolute()):
-    sys.exit("Expected a dedicated Python 3.11 virtual environment.")
-' || die "Check $envdir before retrying."
-if [[ ${1-} != --check ]]; then
-  uv --no-config pip install --python "$python" -r bridge/requirements.txt
-fi
-uv --offline --no-config pip check --python "$python"
-"$python" -IB - <<'PY'
-from importlib.metadata import version, PackageNotFoundError
-from pathlib import Path
-for line in Path('bridge/requirements.txt').read_text().splitlines():
-    if not line.strip() or line.startswith('#'):
-        continue
-    name, pinned = line.split('==')
-    try:
-        if version(name) == pinned:
-            continue
-    except PackageNotFoundError:
-        pass
-    raise SystemExit(f'Expected {line}. Run ./bridge/setup to install the pinned dependencies.')
-PY
-"$python" -B bridge/generate_reference.py --probe
-printf 'MUIO stdio command: %s/bridge/run\n' "$PWD"
+exec uv run --no-project --python 3.11 "$here/setup.py" "$@"

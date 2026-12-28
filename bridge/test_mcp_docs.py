@@ -1,5 +1,6 @@
 """Check public bridge installation and documentation against local stdio."""
 import os
+import json
 import shutil
 import subprocess
 import sys
@@ -29,32 +30,34 @@ class PublicBridgeTest(unittest.TestCase):
         self.assertFalse((self.home / 'data').exists())
 
     def test_check_existing_install_from_outside_checkout(self):
-        setup = ROOT / 'bridge/setup'
-        self.assertTrue(os.access(setup, os.X_OK))
-        result = self.invoke(setup, '--check')
+        result = self.invoke(sys.executable, ROOT / 'bridge/setup.py', '--check')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(str(ROOT / 'bridge/run'), result.stdout)
+        command = json.loads(result.stdout.splitlines()[-1])
+        self.assertTrue(Path(command['command']).is_absolute())
+        self.assertTrue(Path(command['command']).is_file())
+        self.assertIsInstance(command['args'], list)
+        self.assertIn('129 tools', result.stdout)
         self.assertFalse((self.home / 'data').exists())
 
     def test_refuse_redirected_or_unrelated_install_directory(self):
         root = self.home / 'test checkout'
         (root / 'bridge').mkdir(parents=True)
-        self.assertTrue((ROOT / 'bridge/setup').is_file())
-        setup = shutil.copy(ROOT / 'bridge/setup', root / 'bridge')
-        target = root / '.linux/mcp-env'
+        setup = shutil.copy(ROOT / 'bridge/setup.py', root / 'bridge')
+        target = root / ('.linux' if sys.platform.startswith('linux') else '.muio') / 'mcp-env'
         target.parent.mkdir()
         unrelated = self.home / 'unrelated'
         unrelated.mkdir()
-        target.symlink_to(unrelated)
-        result = self.invoke(setup)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('mcp-env', result.stderr)
-        self.assertEqual(list(unrelated.iterdir()), [])
-        target.unlink()
+        if sys.platform != 'win32':
+            target.symlink_to(unrelated)
+            result = self.invoke(sys.executable, setup)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('mcp-env', result.stderr)
+            self.assertEqual(list(unrelated.iterdir()), [])
+            target.unlink()
         target.mkdir()
         marker = target / 'keep'
         marker.write_text('unchanged')
-        result = self.invoke(setup)
+        result = self.invoke(sys.executable, setup)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('mcp-env', result.stderr)
         self.assertEqual(marker.read_text(), 'unchanged')

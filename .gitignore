@@ -1,5 +1,6 @@
 # Virtual environments, native solvers and generated files
 /.linux/
+/.muio/
 /.venv/
 /dist/
 __pycache__/

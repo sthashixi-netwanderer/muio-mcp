@@ -2,6 +2,8 @@
 import math
 import re
 import subprocess
+import sys
+from pathlib import Path
 import time
 from secrets import token_hex
 from typing import Annotated
@@ -31,6 +33,31 @@ def download(url):
         return decode_response(url, body)
 
 
+def consent_backend():
+    if sys.platform == 'win32':
+        return 'MessageBoxW'
+    if sys.platform == 'darwin':
+        return 'osascript' if Path('/usr/bin/osascript').is_file() else None
+    return 'zenity' if Path('/usr/bin/zenity').is_file() else None
+
+
+def consent_command(message):
+    # Always pass the preview as data, never interpolate it into executable code.
+    if sys.platform == 'win32':
+        script = ('import ctypes,sys; r=ctypes.windll.user32.MessageBoxW(None,sys.argv[1],'
+                  '"MUIO data request — allow once?",0x124); sys.exit(0 if r==6 else 1)')
+        return [sys.executable, '-I', '-c', script, message]
+    if sys.platform == 'darwin':
+        script = '''on run argv
+        display dialog (item 1 of argv) with title "MUIO data request" buttons {"Decline", "Allow once"} default button "Decline" cancel button "Decline" giving up after 120
+        if button returned of result is not "Allow once" then error number -128
+        end run'''
+        return ['/usr/bin/osascript', '-e', script, message]
+    return ['/usr/bin/zenity', '--question', '--title=MUIO data request', '--no-markup',
+            '--default-cancel', '--ok-label=Allow once', '--cancel-label=Decline',
+            '--width=620', '--timeout=120', '--text=' + message]
+
+
 def retrieve(request):
     message = (f"Allow one download from {request['publisher']}?\n\n"
                f"{request['series']} ({request['unit']}) for {request['country']}, "
@@ -38,9 +65,7 @@ def retrieve(request):
                'Only the public query above will be sent. Results will be staged for review. '
                'The publisher may return a broader dataset. Only matching records will be retained.')
     try:
-        result = subprocess.run(['/usr/bin/zenity', '--question', '--title=MUIO data request', '--no-markup',
-                                 '--default-cancel', '--ok-label=Allow once', '--cancel-label=Decline',
-                                 '--width=620', '--timeout=120', '--text=' + message],
+        result = subprocess.run(consent_command(message),
                                 timeout=130, stdin=subprocess.DEVNULL, capture_output=True)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError('Consent dialog unavailable. No request sent') from error

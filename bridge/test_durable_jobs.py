@@ -24,7 +24,7 @@ class DurableJobs(unittest.IsolatedAsyncioTestCase):
     error = test_bridge.BridgeTest.error
 
     async def connect(self, stack):
-        params = StdioServerParameters(command=str(test_bridge.ROOT / 'bridge/run'), cwd=self.home,
+        params = StdioServerParameters(**test_bridge.launcher(), cwd=self.home,
                                        env={'XDG_DATA_HOME': str(self.home), 'MUIO_JOB_WORKERS': '1'})
         streams = await stack.enter_async_context(stdio_client(params))
         self.client = await stack.enter_async_context(ClientSession(*streams))

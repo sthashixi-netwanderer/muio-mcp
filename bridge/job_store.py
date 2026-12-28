@@ -1,9 +1,9 @@
-"""Cross-process job ownership and atomic progress updates for the Linux bridge."""
-import fcntl
+"""Cross-process job ownership and atomic progress updates."""
 import json
 import os
 import re
-import resource
+import sys
+import time
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime
@@ -41,7 +41,35 @@ def unknown():
     return BridgeError('Unknown job ID', code='UNKNOWN_JOB', recommended_tool='list_jobs')
 
 
+def _windows_claim(path, block):
+    # A share mode of zero gives the opened file exclusive ownership until
+    # the last duplicate handle closes, including an inherited worker slot.
+    import _winapi
+    import msvcrt
+    while True:
+        try:
+            if path.is_symlink():
+                raise ValueError('Unexpected symbolic link in job queue')
+            handle = _winapi.CreateFile(str(path), 0xC0000000, 0, 0, 4, 0x00200000, 0)
+        except OSError as exc:
+            if exc.winerror != 32:  # ERROR_SHARING_VIOLATION
+                raise
+            if not block:
+                return None
+            time.sleep(.02)
+        else:
+            try:
+                fd = msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY)
+            except BaseException:
+                _winapi.CloseHandle(handle)
+                raise
+            return os.fdopen(fd, 'r+b')
+
+
 def claim(path, *, block=False):
+    if os.name == 'nt':
+        return _windows_claim(path, block)
+    import fcntl
     lease = os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+')
     try:
         fcntl.flock(lease, fcntl.LOCK_EX | (0 if block else fcntl.LOCK_NB))
@@ -55,8 +83,12 @@ def claim(path, *, block=False):
 
 
 def measure(record):
-    info = resource.getrusage(resource.RUSAGE_SELF)
-    record['resources']['peak_rss_kib'] = info.ru_maxrss
+    if os.name == 'nt':
+        record['resources']['peak_rss_kib'] = None
+    else:
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        record['resources']['peak_rss_kib'] = peak // 1024 if sys.platform == 'darwin' else peak
     elapsed = datetime.fromisoformat(now()) - datetime.fromisoformat(record['started_at'])
     record['elapsed_seconds'] = round(max(0, elapsed.total_seconds()), 3)
     progress = record['progress']
@@ -81,15 +113,24 @@ class Job:
 
     def save(self, record):
         record['updated_at'] = now()
-        with tempfile.NamedTemporaryFile(dir=self.folder, mode='w', encoding='utf-8', delete=False) as temp:
-            try:
+        temp = tempfile.NamedTemporaryFile(dir=self.folder, mode='w', encoding='utf-8', delete=False)
+        try:
+            with temp:
                 json.dump(record, temp, allow_nan=False)
                 temp.flush()
                 os.fsync(temp.fileno())
-                os.replace(temp.name, self.path)
-            finally:
-                if os.path.exists(temp.name):
-                    os.unlink(temp.name)
+            # Windows denies rename while the writer or a short-lived reader is open.
+            for attempt in range(10):
+                try:
+                    os.replace(temp.name, self.path)
+                    break
+                except PermissionError:
+                    if os.name != 'nt' or attempt == 9:
+                        raise
+                    time.sleep(.02)
+        finally:
+            if os.path.exists(temp.name):
+                os.unlink(temp.name)
         # The marker accelerates queue scans. The record is authoritative; a
         # reconnect also rebuilds missing markers after an interrupted write.
         if record['status'] == 'queued':
@@ -98,7 +139,9 @@ class Job:
             self.ready.unlink(missing_ok=True)
 
     def mark_ready(self):
-        os.close(os.open(self.ready, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600))
+        if self.ready.is_symlink():
+            raise unknown()
+        os.close(os.open(self.ready, os.O_WRONLY | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600))
 
     @contextmanager
     def locked(self, *, update=True):

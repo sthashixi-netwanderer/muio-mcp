@@ -10,7 +10,7 @@ import sys
 import tempfile
 import threading
 import anyio
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stdout
 from contextvars import ContextVar
 from datetime import datetime
 from functools import wraps
@@ -562,9 +562,12 @@ async def serve():
 
 
 if __name__ == '__main__':
+    if os.name == 'posix':
+        os.umask(0o077)
+    if sys.platform == 'darwin':
+        os.environ['PATH'] = os.pathsep.join([os.environ.get('PATH', ''), '/opt/homebrew/bin', '/usr/local/bin'])
     sys.path.insert(0, str(ROOT / 'API'))
-    with tempfile.TemporaryDirectory(prefix='muio-') as session_dir:
-        os.chdir(session_dir)
+    with tempfile.TemporaryDirectory(prefix='muio-') as session_dir, chdir(session_dir):
         profile.prepare()
         with redirect_stdout(sys.stderr):
             from app import app
@@ -572,11 +575,15 @@ if __name__ == '__main__':
         logging.getLogger().setLevel(logging.WARNING)
         import analysis_tools, analytics, authoring, calibration, experiments, figures, history, intelligence
         import diagnostics, jobs, nexus, policy, reports, research_metrics, research_package, sources, transforms, uncertainty
-        if len(sys.argv) == 3 and sys.argv[1] == '--job-worker':
-            jobs.drain(sys.modules[__name__], int(sys.argv[2]))
-            sys.exit(0)
-        for module in (analysis_tools, analytics, authoring, bridge_platform, calibration, contracts, experiments, figures,
-                       diagnostics, history, intelligence, jobs, nexus, policy, reports, research_metrics,
-                       research_package, sources, transforms, uncertainty):
-            module.register(sys.modules[__name__])
-        anyio.run(serve)
+        try:
+            if len(sys.argv) == 3 and sys.argv[1] == '--job-worker':
+                jobs.drain(sys.modules[__name__], int(sys.argv[2]))
+                sys.exit(0)
+            for module in (analysis_tools, analytics, authoring, bridge_platform, calibration, contracts, experiments, figures,
+                           diagnostics, history, intelligence, jobs, nexus, policy, reports, research_metrics,
+                           research_package, sources, transforms, uncertainty):
+                module.register(sys.modules[__name__])
+            anyio.run(serve)
+        finally:
+            # Windows cannot delete the temporary directory with app.log open.
+            logging.shutdown()

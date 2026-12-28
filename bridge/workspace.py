@@ -1,9 +1,9 @@
 """One temporary WebAPP per stdio process with separate working copies for each chat."""
 import ctypes
-import fcntl
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import tempfile
@@ -11,7 +11,7 @@ import zipfile
 from contextlib import contextmanager
 from copy import deepcopy
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from secrets import token_hex
 
 
@@ -30,7 +30,8 @@ def write(path, data):
 
 def clone_file(source, destination):
     """Use filesystem copy-on-write where available; never share writable inodes."""
-    if os.stat(source).st_size >= 128 * 1024:
+    if platform.system() == 'Linux' and os.stat(source).st_size >= 128 * 1024:
+        import fcntl
         try:
             with open(source, 'rb') as src, open(destination, 'xb') as dst:
                 fcntl.ioctl(dst, 0x40049409, src.fileno())  # Linux FICLONE
@@ -90,7 +91,8 @@ def study_id(path):
 
 
 def label(name):
-    if not re.fullmatch(r'[\w][\w .()-]{0,95}', name) or name.endswith((' ', '.')):
+    if (not re.fullmatch(r'[\w][\w .()-]{0,95}', name) or name.endswith((' ', '.'))
+            or PureWindowsPath(name).is_reserved()):
         raise ValueError('Use a simple model, backup or run name without path separators')
     return name
 
@@ -108,10 +110,29 @@ def unique(items, key):
     return dict(zip(keys, items))
 
 
+def publish_backend():
+    if os.name == 'nt':
+        return 'windows'
+    libc = ctypes.CDLL(None)
+    if platform.system() == 'Darwin' and hasattr(libc, 'renamex_np'):
+        return 'renamex_np'
+    if platform.system() == 'Linux' and hasattr(libc, 'renameat2'):
+        return 'renameat2'
+    return None
+
+
 def move_new(source, destination):
-    # Linux renameat2(AT_FDCWD, ..., AT_FDCWD, ..., RENAME_NOREPLACE).
-    rename = ctypes.CDLL(None, use_errno=True).renameat2
-    if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
+    # No check-then-rename: a concurrent publisher must never be overwritten.
+    backend = publish_backend()
+    if backend == 'windows':
+        return os.rename(source, destination)  # fails on existing destinations on Windows
+    if not backend:
+        raise OSError('This platform lacks atomic no-replace publication')
+    rename = getattr(ctypes.CDLL(None, use_errno=True), backend)
+    src, dst = os.fsencode(source), os.fsencode(destination)
+    rc = (rename(src, dst, 4) if backend == 'renamex_np'  # Darwin RENAME_EXCL
+          else rename(-100, src, -100, dst, 1))  # Linux AT_FDCWD, RENAME_NOREPLACE
+    if rc:
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error), destination.name)
 
@@ -128,7 +149,8 @@ def unpack(archive, folder):
         folder.mkdir()
         for entry in entries:
             member = Path(entry.filename)
-            if '..' in member.parts or '\\' in entry.filename or member.is_absolute():
+            if ('..' in member.parts or '\\' in entry.filename or ':' in entry.filename or member.is_absolute()
+                    or any(PureWindowsPath(part).is_reserved() or part.endswith((' ', '.')) for part in member.parts)):
                 raise ValueError('Invalid backup member')
             if entry.is_dir():
                 continue
@@ -234,7 +256,14 @@ class Model:
 
 class Workspace:
     def __init__(self):
-        home = os.getenv('XDG_DATA_HOME') or Path.home() / '.local/share'
+        home = os.getenv('XDG_DATA_HOME')
+        if not home:
+            if platform.system() == 'Windows':
+                home = os.getenv('LOCALAPPDATA') or Path.home() / 'AppData/Local'
+            elif platform.system() == 'Darwin':
+                home = Path.home() / 'Library/Application Support'
+            else:
+                home = Path.home() / '.local/share'
         self.home = Path(home).resolve() / 'muio'
         self.store = self.home / 'DataStorage'
         self.exchange = self.home / 'bridge'

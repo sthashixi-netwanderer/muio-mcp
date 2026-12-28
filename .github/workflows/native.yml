@@ -1,0 +1,49 @@
+name: Native MCP
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  study:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y glpk-utils coinor-cbc
+      - if: runner.os == 'macOS'
+        run: brew install glpk cbc
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'solvers'
+          & "$env:CONDA\Scripts\conda.exe" create -p $prefix --override-channels -c conda-forge -y glpk coin-or-cbc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$prefix\Library\bin" >> $env:GITHUB_PATH
+      - name: Install and probe stdio
+        run: python bridge/setup.py
+      - if: runner.os == 'Windows'
+        run: ./.muio/mcp-env/Scripts/python.exe -B -m unittest discover -s bridge -p test_portability.py -v
+      - if: runner.os != 'Windows'
+        run: ${{ runner.os == 'Linux' && '.linux' || '.muio' }}/mcp-env/bin/python -B -m unittest discover -s bridge -p test_portability.py -v
+      - name: Check installed command and reference
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) python=.muio/mcp-env/Scripts/python.exe ;;
+            Linux) python=.linux/mcp-env/bin/python ;;
+            *) python=.muio/mcp-env/bin/python ;;
+          esac
+          "$python" -B -m unittest discover -s bridge -p test_mcp_docs.py -v

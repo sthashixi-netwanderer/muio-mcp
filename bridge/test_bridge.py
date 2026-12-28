@@ -12,6 +12,7 @@ from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from setup import launcher
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +36,7 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((ROOT / 'bridge/run').is_file(), 'missing bridge launcher')
 
     async def connect(self, stack):
-        params = StdioServerParameters(command=str(ROOT / 'bridge/run'), cwd=self.home,
+        params = StdioServerParameters(**launcher(), cwd=self.home,
                                        env={'XDG_DATA_HOME': str(self.home)})
         streams = await stack.enter_async_context(stdio_client(params))
         self.client = await stack.enter_async_context(ClientSession(*streams))

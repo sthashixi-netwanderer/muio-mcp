@@ -1,4 +1,4 @@
-"""Optional manual provider check. Preview by default; only Zenity can authorize a GET."""
+"""Manual provider check. Only the user can authorize a GET via the desktop dialog."""
 import argparse
 import asyncio
 import json
@@ -12,6 +12,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from source_providers import catalog_entries
+from setup import launcher
 
 
 async def verify(args, directory):
@@ -20,7 +21,7 @@ async def verify(args, directory):
     shutil.copytree(root / 'WebAPP/DataStorage' / demo, Path(directory) / 'muio/DataStorage' / demo)
     env = {k: os.environ[k] for k in ('DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XAUTHORITY',
                                      'DBUS_SESSION_BUS_ADDRESS', 'LANG') if k in os.environ}
-    params = StdioServerParameters(command=str(root / 'bridge/run'), cwd=directory,
+    params = StdioServerParameters(**launcher(), cwd=directory,
                                    env=dict(env, XDG_DATA_HOME=directory))
     async with stdio_client(params) as streams, ClientSession(*streams) as session:
         await session.initialize()

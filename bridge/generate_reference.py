@@ -10,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from analysis_tools import METRIC_ALIASES
+from setup import launcher
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +58,7 @@ async def collect(method, field):
 
 async def discover():
     with tempfile.TemporaryDirectory(prefix='muio-discovery-') as home:
-        launch = StdioServerParameters(command=str(ROOT / 'bridge/run'), cwd=home,
+        launch = StdioServerParameters(**launcher(), cwd=home,
                                        env={'HOME': home, 'XDG_DATA_HOME': home})
         async with stdio_client(launch) as streams, ClientSession(*streams) as client:
             await client.initialize()

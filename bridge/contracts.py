@@ -9,7 +9,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from bridge_platform import solver_version
-from workspace import CATALOGS
+from workspace import CATALOGS, publish_backend
 
 
 class Response(BaseModel):
@@ -81,6 +81,11 @@ class EditSummary(Response):
 
 class Health(Response):
     muio_version: str
+    platform: str
+    architecture: str
+    profile: str
+    exclusive_publish: bool
+    consent_backend: str | None
     python: str
     solvers: dict[str, dict[str, Any]]
     catalogs: dict[str, int]
@@ -217,12 +222,16 @@ def register(api):
     def system_health() -> api.Result:
         """Check local solver versions, catalogs, working disk space and desktop/report dependencies offline."""
         ws = api.workspace
-        solvers = {solver: {'available': bool(shutil.which(cmd)), 'version': solver_version(solver)}
+        from sources import consent_backend
+        dialog = consent_backend()
+        solvers = {solver: {'available': bool(shutil.which(cmd)), 'path': shutil.which(cmd), 'version': solver_version(solver)}
                    for solver, cmd in [('cbc', 'cbc'), ('glpk', 'glpsol')]}
         return {'muio_version': '5.7', 'python': platform.python_version(), 'platform': platform.system(),
+                'architecture': platform.machine(), 'profile': str(ws.home), 'exclusive_publish': bool(publish_backend()),
+                'consent_backend': dialog,
                 'solvers': solvers, 'catalogs': {k: sum(map(len, ws.catalogs[k].values())) for k in CATALOGS},
                 'disk': disk_usage(ws), 'desktop_initialized': ws.store.is_dir(),
                 'reports': {kind: bool(shutil.which(tool + 'craft-cli'))
                             for kind, tool in [('xlsx', 'grid'), ('docx', 'word'), ('pdf', 'pdf')]},
-                'consent_dependencies_present': bool(shutil.which('zenity') and
-                                                     (os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY')))}
+                'consent_dependencies_present': bool(dialog and (dialog != 'zenity' or
+                                                     os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY')))}

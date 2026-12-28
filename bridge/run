@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -eu
 umask 077
-root=$(dirname "$(dirname "$(realpath "$0")")")
-export PATH="$root/.linux/bin:$PATH"
-export LD_LIBRARY_PATH="$root/.linux/lib:${LD_LIBRARY_PATH:-/usr/lib}"
-exec "$root/.linux/mcp-env/bin/python" -B "$root/bridge/server.py"
+root=$(cd -P "$(dirname "$0")/.." && pwd)
+base=$root/.muio
+if [[ $(uname -s) == Linux ]]; then
+  base=$root/.linux
+  export LD_LIBRARY_PATH="$base/lib:${LD_LIBRARY_PATH:-/usr/lib}"
+fi
+export PATH="$base/bin:$PATH"
+exec "$base/mcp-env/bin/python" -X utf8 -B "$root/bridge/server.py"

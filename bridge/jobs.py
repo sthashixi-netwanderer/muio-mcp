@@ -117,7 +117,9 @@ def _worker():
 
 def capacity():
     try:
-        return max(1, min(int(os.getenv('MUIO_JOB_WORKERS', '2')), 16, len(os.sched_getaffinity(0))))
+        affinity = getattr(os, 'sched_getaffinity', None)
+        cpus = len(affinity(0)) if affinity else os.cpu_count() or 1
+        return max(1, min(int(os.getenv('MUIO_JOB_WORKERS', '2')), 16, cpus))
     except (ValueError, OSError):
         return 1
 
@@ -171,6 +173,22 @@ def _watch(child, ws, retry):
                 logger.warning('Could not update job %s', marker.parent.name)
 
 
+def _spawn(slot):
+    args = [sys.executable, '-X', 'utf8', '-B', str(workspace.ROOT / 'bridge/server.py'), '--job-worker']
+    streams = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=workspace.ROOT)
+    if os.name != 'nt':
+        return subprocess.Popen([*args, str(slot.fileno())], pass_fds=(slot.fileno(),), start_new_session=True, **streams)
+    import msvcrt
+    handle = msvcrt.get_osfhandle(slot.fileno())
+    startup = subprocess.STARTUPINFO(lpAttributeList={'handle_list': [handle]})
+    os.set_handle_inheritable(handle, True)
+    try:
+        return subprocess.Popen([*args, str(handle)], startupinfo=startup, close_fds=True,
+                                creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, **streams)
+    finally:
+        os.set_handle_inheritable(handle, False)
+
+
 def dispatch(ws, retry=True):
     """Pass one locked profile slot to a new process. Existing workers drain the queue."""
     root = ws.exchange / 'jobs'
@@ -182,16 +200,17 @@ def dispatch(ws, retry=True):
             if slot is None:
                 continue
             with slot:
-                child = subprocess.Popen([sys.executable, '-B', str(workspace.ROOT / 'bridge/server.py'),
-                                          '--job-worker', str(slot.fileno())], pass_fds=(slot.fileno(),),
-                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                         cwd=workspace.ROOT, start_new_session=True)
+                child = _spawn(slot)
             # Resolve the context-local workspace before crossing the thread boundary.
             threading.Thread(target=_watch, args=(child, copy(ws), retry), daemon=True).start()
             return
 
 
 def drain(api, slot_fd):
+    if os.name == 'nt':
+        import msvcrt
+        os.set_handle_inheritable(slot_fd, False)
+        slot_fd = msvcrt.open_osfhandle(slot_fd, os.O_RDWR | os.O_BINARY)
     root = api.profile.exchange / 'jobs'
     while True:
         selected = None
