@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from analytics import (OBJECTIVE_ASSUMPTIONS, aggregate_rows, check_units, entity_maps,
                        normalize_filters, renewable_rows, result_unit)
-from workspace import read
+from workspace import grid_files, read
 
 
 def series(model, run, variable, year=None, filters=None):
@@ -121,7 +121,7 @@ def active(model, run):
 def effective(model, run):
     order = active(model, run)
     result = {}
-    for file in model.path.glob('R*.json'):
+    for file in grid_files(model.path):
         for parameter, scenarios in read(file).items():
             table = result[parameter] = {}
             for sid in order:

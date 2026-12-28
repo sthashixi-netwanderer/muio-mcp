@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from analysis_tools import active, series
 from analytics import entity_maps, is_number, normalize_filters, result_unit, selected_years
 from job_store import bounded_page
-from workspace import desktop_name, read, write
+from workspace import desktop_name, grid_files, read, write
 
 
 class Account(BaseModel, extra='forbid'):
@@ -41,7 +41,7 @@ def annual_values(model, run, account, years):
 def branch(api, name, order, revision):
     source = api.workspace.model(revision)
     desktop_name(name)
-    if name in source.runs or any(s['Scenario'] == name for s in source.scenarios.values()):
+    if name.casefold() in {r.casefold() for r in source.runs} or any(s['Scenario'] == name for s in source.scenarios.values()):
         raise ValueError('Choose an unused scenario and run name')
     sid = 'SC_' + token_hex(5)
     scenario = dict(Scenario=name, ScenarioId=sid, Desc='', Active=True)
@@ -82,7 +82,7 @@ def register(api):
         if len(a)<2 or a[:-1] != b[:-1] or a[-1]==b[-1]:
             raise ValueError('Choose distinct sibling runs with identical parent layers')
         conflicts = []
-        for path in model.path.glob('R*.json'):
+        for path in grid_files(model.path):
             for key, table in read(path).items():
                 for index,(x,y) in enumerate(zip(table[a[-1]], table[b[-1]], strict=True)):
                     if x.keys()!=y.keys() or any(x[k]!=y[k] for k in x if k.endswith('Id')):

@@ -18,7 +18,7 @@ Our World in Data uses the annual `electricity-mix` Grapher export. The catalog'
 ## Preview, consent and staging
 
 1. Save pending desktop changes before `open_model`. Run `preview_source`, for example `{"series":"eurostat_renewable_electricity_share","country":"DEU","start":2020,"end":2022}`. This builds a single-use request locally. Show the user the publisher, exact URL, series, units, country and dates.
-2. To request the data, call `retrieve_data` with the returned `request_id` within ten minutes. **Only the user may choose “Allow once” in the desktop dialog. Never automate it.** A decline, timeout, missing dialog or stale preview sends no request. A failed attempt consumes the preview.
+2. To request the data, call `retrieve_data` with the returned `request_id` within ten minutes. **Only the user may choose “Allow once” (Windows: “Yes”) in the desktop dialog. Never automate it.** A decline, timeout, missing dialog or stale preview sends no request. A failed attempt consumes the preview.
 3. Consent permits one direct HTTPS GET to that URL with no model data, authentication, redirects or automatic retries. The provider sees the public query and ordinary connection information, including the caller’s IP address. The response limit is 8,000,000 bytes. A broader response may be returned. Only matching annual observations are staged. Empty results, malformed schemas, duplicate keys or years, non-finite values and unexpected dimensions fail validation. Nulls remain gaps. The bridge preserves zeros and negative growth rates.
 4. Alternatively, call `stage_values` with local observations, for example `{"publisher":"Local survey","citation":"Survey, table 2","unit":"GWh","observations":{"2020":2,"2022":0},"uncertainty":"Estimated"}`. The bridge never follows a citation. Both workflows return a staged dataset `id`.
 
@@ -31,13 +31,13 @@ Our World in Data uses the annual `electricity-mix` Grapher export. The catalog'
 
 ## Optional manual verification
 
-From the checkout after bridge setup, preview one provider on a disposable copy of the bundled demo:
+After [preparing the demo](../docs/demo.md), preview one provider on a disposable copy. Examples use Linux paths. Substitute `.muio/mcp-env/bin/python` on macOS or `.muio\mcp-env\Scripts\python.exe` on Windows.
 
 ```sh
 .linux/mcp-env/bin/python -B bridge/verify_sources.py imf_real_gdp_growth
 ```
 
-This defaults to Germany, 2020–2022, and exits after displaying the offline preview. `--country`, `--start` and `--end` change the query. The following **live** examples are separate, optional checks for a human at a Linux desktop with Zenity. Run only the desired command. Each opens a new disposable MCP session. Inspect the printed preview. Typing `y` asks for the desktop dialog; only the desktop button authorizes the download. Declining stops the check. Never script the decision.
+This defaults to Germany, 2020–2022, and exits after displaying the offline preview. `--country`, `--start` and `--end` change the query. The following **live** examples require an interactive desktop (Linux: Zenity, macOS: `osascript`, Windows: native message box). Run only the desired command. Each opens a new disposable MCP session. Inspect the printed preview. Typing `y` asks for the desktop dialog; only the desktop button authorizes the download. Declining stops the check. Never script the decision.
 
 ```sh
 .linux/mcp-env/bin/python -B bridge/verify_sources.py population --live

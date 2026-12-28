@@ -171,6 +171,6 @@ if __name__ == '__main__':
         reference = render(*inventory, check=args.check)
         if args.check:
             if not OUTPUT.is_file() or OUTPUT.read_text(encoding='utf-8') != reference:
-                raise SystemExit('Refresh with .linux/mcp-env/bin/python -B bridge/generate_reference.py')
+                raise SystemExit(f'Refresh with "{sys.executable}" -B bridge/generate_reference.py')
         else:
             OUTPUT.write_text(reference, encoding='utf-8')

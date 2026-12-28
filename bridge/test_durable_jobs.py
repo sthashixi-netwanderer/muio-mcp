@@ -1,4 +1,4 @@
-"""Detached Linux workers, exercised over real stdio on disposable XDG profiles."""
+"""Detached workers, exercised over real stdio on disposable profiles."""
 import asyncio
 import json
 import os
@@ -117,7 +117,7 @@ class DurableJobs(unittest.IsolatedAsyncioTestCase):
             live = await self.until(key, lambda r: r['progress']['completed'] >= 1)
             worker = live['resources']['worker_pid']
             self.assertNotEqual(worker, os.getpid())
-            os.kill(worker, signal.SIGKILL)
+            os.kill(worker, signal.SIGTERM if os.name == 'nt' else signal.SIGKILL)
         async with AsyncExitStack() as stack:
             await self.connect(stack)
             await self.connect(stack)

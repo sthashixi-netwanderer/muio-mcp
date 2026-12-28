@@ -1,18 +1,18 @@
 # MUIO 5.7 local MCP bridge
 
-Start with [installation](../README.md), the [coding agent guide](../docs/agents.md) or the [grouped reference](../docs/reference.rst). Run `./bridge/setup` from the repository root. Use `./bridge/setup --check` for an offline check without installing anything.
+Start with [installation](../README.md), the [coding agent guide](../docs/agents.md) or the [grouped reference](../docs/reference.rst). Run `uv run --no-project --python 3.11 bridge/setup.py` from the repository root. Add `--check` to verify the existing environment.
 
-Register the printed absolute path to `bridge/run` with no arguments. Reconnect and call `status`, `inventory` and `list_models` before opening a study. The server uses Python SDK v1 with the [2025-11-25 tools protocol](https://modelcontextprotocol.io/specification/2025-11-25/server/tools), typed arguments, structured results and tool errors. The bridge requires no API key or web server. Check the client's data handling before sharing study information with an AI provider.
+Register the `command` and `args` printed by setup. Reconnect and call `system_health`, `status`, `inventory` and `list_models` before opening a study. The server uses Python SDK v1 with the [2025-11-25 tools protocol](https://modelcontextprotocol.io/specification/2025-11-25/server/tools), typed arguments, structured results and tool errors. The bridge requires no API key or web server. Check the client's data handling before sharing study information with an AI provider.
 
 ## Example session
 
 > Use muio to open CLEWs Demo, list its scenarios and show me the active order in REF. Validate REF, solve with CBC and compare the objective to RETRG. Publish the working copy as Demo Review.
 
-Save pending desktop changes before `open_model`. It snapshots the model from `$XDG_DATA_HOME/muio/DataStorage` (default `~/.local/share/muio/DataStorage`). The source launcher's `WebAPP/DataStorage` is separate. Open the AppImage once to initialize a new desktop profile. The bridge reads desktop metadata at startup, using the checkout for missing catalogs.
+Save pending desktop changes before `open_model`. It snapshots the model from `DataStorage` inside `system_health.profile`. Defaults are `%LOCALAPPDATA%\muio` on Windows, `~/Library/Application Support/muio` on macOS and `~/.local/share/muio` on Linux. `XDG_DATA_HOME` overrides the base on every host. The checkout's `WebAPP/DataStorage` is separate. The bridge reads profile metadata at startup, using the checkout for missing catalogs. Exchange backups with the desktop when its profile differs.
 
 Each distinct `ai.opencode/sessionID` has one working copy. Calls without that metadata share a default working copy per stdio connection, even across chats. Synchronous calls run sequentially. Detached background jobs use separate input snapshots and can finish after a stdio disconnect. **Checkpoint, save a workspace, publish or export before disconnecting.** `close_model` discards the working copy and its undo state. A server restart discards all working copies. The desktop and bridge have no shared editing lock.
 
-`publish` creates a new desktop model using Linux `renameat2` with no replacement. Restart the desktop to refresh its list. `export_backup` writes a new ZIP under `$XDG_DATA_HOME/muio/bridge/`. `list_backups` lists the ZIPs `import_backup` can open. `import_backup` opens a trusted MUIO 5.7 backup from that folder. Pass a simple name without `.zip` to either tool. Use ASCII letters, numbers, spaces, underscores or hyphens for desktop names. Imports accept a single `WebAPP/DataStorage/<model>/` tree up to 1 GiB expanded and 20,000 entries. Exports include existing result CSVs and omit the generated LP.
+`publish` creates a new study without replacing existing files, using the platform's exclusive rename operation. `export_backup` writes a new ZIP under `bridge/` in the profile. `list_backups` lists the ZIPs `import_backup` can open. `import_backup` opens a trusted MUIO 5.7 backup from that folder. Pass a simple name without `.zip` to either tool. Use ASCII letters, numbers, spaces, underscores or hyphens for desktop names. Avoid reserved Windows device names. Imports accept a single `WebAPP/DataStorage/<model>/` tree up to 1 GiB expanded and 20,000 entries. Exports include existing result CSVs and omit the generated LP.
 
 `status` reports the current model, revision, disk usage and open sessions on this connection. `system_health` checks local solver versions, catalogs, disk space and optional desktop/report dependencies offline. Treat `readOnlyHint` and other annotations as guidance when reviewing tool permissions. `close_model` is destructive.
 
@@ -36,7 +36,7 @@ Each distinct `ai.opencode/sessionID` has one working copy. Calls without that m
 3. `add_storage` links charge and discharge TechIds. Set the flow ratios `TTS` and `TFS`. `add_constraint` defines a group of technologies with an inequality (`tag=0`) or equality (`tag=1`). Use `CAM`, `CCM`, `CNCM` and `UCC` for activity, total capacity, new capacity and the right-hand side.
 4. Use `checkpoint`/`create_checkpoint` for a named persistent snapshot including results and input catalogs. `compare_checkpoint` pages differences in the input files. `restore_checkpoint` works in a fresh chat by ID or latest matching `name`, or replaces the current model with a revision check; it requires matching catalogs. `save_workspace`/`resume_workspace` provide named resumable workspaces, `list_checkpoints` lists checkpoints, and `undo`/`redo` swap the last two working revisions.
 
-`history` lists checkpoint, workspace, and experiment IDs across chats in the same local profile. Files live under `$XDG_DATA_HOME/muio/bridge/`, defaulting to `~/.local/share/muio/bridge/`. Checkpoints, workspaces, published models, reports, experiment records, job records/logs, and ZIP files survive closing the working copy. Allow disk space for the current, previous and staged models plus saved checkpoints.
+`history` lists checkpoint, workspace, and experiment IDs across chats in the same local profile. Files live under `bridge/` in that profile. Checkpoints, workspaces, published models, reports, experiment records, job records/logs, and ZIP files survive closing the working copy. Allow disk space for the current, previous and staged models plus saved checkpoints.
 
 ## Comparing and exploring policies
 
@@ -128,11 +128,11 @@ MCP resources expose `muio://model/summary`, `muio://model/configuration`, `muio
 
 Reports include up to five recent experiments matching the study ID, selected runs, active order and input fingerprints. Pass `experiment_ids=[]` to omit the appendix or select up to 25 matching IDs. Unverified results are labeled, and stale results require another solve. Include `json` for the full payload when the MCP response is truncated. See [offline figures](FIGURES.md) for chart and balance assumptions.
 
-XLSX, DOCX and PDF reports use `gridcraft-cli`, `wordcraft-cli` and `pdfcraft-cli` on `PATH` respectively in headless MCP mode. Select `formats` such as `["csv", "md", "json", "html"]` if these programs are unavailable. Downloads require `/usr/bin/zenity` and an accessible desktop display. Use the MUIO desktop for global settings, legacy migrations, Excel templates, interactive charts and deletion. Only open trusted local studies.
+XLSX, DOCX and PDF reports use `gridcraft-cli`, `wordcraft-cli` and `pdfcraft-cli` on `PATH` respectively in headless MCP mode. Select `formats` such as `["csv", "md", "json", "html"]` if these programs are unavailable. Downloads require a Windows message box, macOS system dialog or Linux Zenity with a desktop display. Use the MUIO desktop for global settings, legacy migrations, Excel templates, interactive charts and deletion. Only open trusted local studies.
 
 ## Reproduce the environment
 
-Follow [installation](../README.md) and [prepare the demo fixture](../docs/demo.md) before running the full test suite. Use a trusted checkout as your normal user. Setup can download Python and packages. It creates `.linux/mcp-env` if missing or updates its pinned packages from [requirements.txt](requirements.txt). It leaves extra packages installed. Reserve that directory for the bridge. Setup leaves client registration and model imports to you.
+Follow [installation](../README.md) and [prepare the demo fixture](../docs/demo.md) before running the full Linux suite. Setup can download Python and packages. Reserve the environment for the bridge. For the native tests on any platform use the [test guide](../docs/demo.md#tests). For the commands below substitute `.muio/mcp-env/bin/python` on macOS or `.muio\mcp-env\Scripts\python.exe` on Windows.
 
 ```sh
 ./bridge/setup

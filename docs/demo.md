@@ -1,10 +1,17 @@
 # First solve: CLEWs Demo
 
-The demo is optional. These steps use the study from the [official MUIO v5.7 release](https://github.com/OSeMOSYS/MUIO/releases/tag/v5.7). They keep the test fixture and your desktop models separate.
+The demo is optional. These steps use the study from the [official MUIO v5.7 release](https://github.com/OSeMOSYS/MUIO/releases/tag/v5.7). They keep the test fixture and your desktop models separate. For a quick native solve on any host, skip to [tests](#tests). No desktop, installer or example model is needed for that check.
+
+## Transfer a Windows desktop study
+
+1. Save pending edits and export a backup in MUIO 5.7. Keep the original safe.
+2. On the target machine, ask the agent for `system_health.profile`. Create `bridge` inside that directory if needed. Put a copy of the trusted backup there, for example `Demo.zip`.
+3. Ask the agent to run `list_backups`, then `import_backup` with `name="Demo"`. Inspect `list_runs`, validate a run and solve it using the latest revision. Checkpoint work before disconnecting.
+4. Use `export_backup` with a fresh name to transfer the edited study back. Alternatively `publish` saves it under `DataStorage` in the bridge profile. The official Windows desktop may have its own storage location.
 
 ## Prepare the fixture
 
-Run from the repository root after [setup](../README.md#install). If you already have an unmodified 5.7 demo, copy its `CLEWs Demo` directory into `WebAPP/DataStorage/` and skip the download. Otherwise, use Bash, `curl`, `sha256sum` and `7z`. This downloads about 175 MB, verifies the installer and extracts the demo without executing the installer. Allow 500 MB of temporary disk space.
+Run from the repository root after [setup](../README.md#install). If you already have an unmodified 5.7 demo, copy its `CLEWs Demo` directory into `WebAPP/DataStorage/` and skip the download. The following Linux example uses Bash, `curl`, `sha256sum` and `7z`. This downloads about 175 MB, verifies the installer and extracts the demo without executing the installer. Allow 500 MB of temporary disk space.
 
 ```bash
 (
@@ -53,14 +60,29 @@ For the unmodified release study, expect an objective near **−24,729.92171** a
 
 ## Tests
 
-The setup and documentation checks work without a demo:
+The native test builds a tiny study, solves with CBC and a GLPK worker, checks cross-process locks and tests publication and ZIP transfer. From the repository root after setup, choose your OS. No demo or network is needed.
+
+**Windows (PowerShell)**
+
+```powershell
+./.muio/mcp-env/Scripts/python.exe -B -m unittest discover -s bridge -p test_portability.py -v
+```
+
+**macOS**
+
+```sh
+.muio/mcp-env/bin/python -B -m unittest discover -s bridge -p test_portability.py -v
+```
+
+**Linux**
 
 ```sh
 ./bridge/setup --check
+.linux/mcp-env/bin/python -B -m unittest discover -s bridge -p test_portability.py -v
 .linux/mcp-env/bin/python -B -m unittest discover -s bridge -p test_mcp_docs.py -v
 ```
 
-With the fixture installed, run transport, validation, CBC, GLPK and rollback tests in temporary profiles:
+With the fixture installed, run transport, validation, CBC, GLPK and rollback tests in temporary profiles. Substitute the Python executable above on other platforms:
 
 ```sh
 .linux/mcp-env/bin/python -B -m unittest discover -s bridge -p test_bridge.py -v

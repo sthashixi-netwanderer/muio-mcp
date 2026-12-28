@@ -1,9 +1,48 @@
 # Connect MUIO to a coding agent
 
-Complete [installation](../README.md#install) first. Use one registration method per client. From the `muio-mcp` checkout, set:
+Complete [installation](../README.md#install) first. Use one registration method per client. The agent needs access to both `cbc` and `glpsol`. You can keep your existing user or project configuration and merge the new server entry into it.
+
+## Windows PowerShell
+
+Start PowerShell in the installed checkout. If you used Conda, activate `muio-solvers` here and launch the coding agent from the same shell. Check the commands first:
+
+```powershell
+Get-Command cbc, glpsol
+$MuioPython = (Resolve-Path '.\.muio\mcp-env\Scripts\python.exe').Path
+$MuioServer = (Resolve-Path '.\bridge\server.py').Path
+```
+
+Change to the project that should use MUIO and run **one** of these commands:
+
+```powershell
+opencode mcp add muio -- $MuioPython -X utf8 -B $MuioServer
+codex mcp add muio -- $MuioPython -X utf8 -B $MuioServer
+claude mcp add --scope local --transport stdio muio -- $MuioPython -X utf8 -B $MuioServer
+```
+
+In a graphical client, put setup's `command` and `args` into the server entry. For example, in Cursor:
+
+```json
+{
+  "mcpServers": {
+    "muio": {
+      "command": "C:/work/muio-mcp/.muio/mcp-env/Scripts/python.exe",
+      "args": ["-X", "utf8", "-B", "C:/work/muio-mcp/bridge/server.py"]
+    }
+  }
+}
+```
+
+Use your own absolute paths. For OpenCode, combine the executable and all arguments into one `command` array in `mcp.servers.muio`. For Codex TOML, use separate `command` and `args` fields under `[mcp_servers.muio]`. For VS Code, put the example entry under `servers` with `"type": "stdio"`.
+
+If `system_health` reports missing solvers in a GUI, check that the agent inherits the directory containing `glpsol.exe`, `cbc.exe` and the associated DLLs (often the Conda environment's `Library\bin`). Fully quit the editor before launching it from the activated shell. WSL uses the Linux instructions and its own profile.
+
+## macOS and Linux
+
+For the following shell examples, from the `muio-mcp` checkout set:
 
 ```sh
-MUIO_RUN="$(realpath bridge/run)"
+MUIO_RUN="$PWD/bridge/run"
 ```
 
 In the same shell, change to the project where you want the agent to use MUIO. For JSON examples, replace `/absolute/path/to/muio-mcp/bridge/run` with the literal path printed by setup. Merge into existing settings. Keep machine-specific paths out of shared commits.
@@ -96,4 +135,4 @@ Ask the agent to call `status`, `system_health` and `list_models`. If you have n
 - The server runs with your OS permissions. Your agent may transmit observations and tool output to its provider. Only open trusted studies. Keep approval prompts enabled.
 - Before `retrieve_data`, show the `preview_source` publisher, exact URL, measure, units, country and years. Only the user can grant consent. No display means no request. [Provider details](../bridge/SOURCES.md).
 - For a long solve use `submit_solve` and `job_status`. Use synchronous `solve` with CBC for result tables in the working study. For a stale revision, read the current state and review the intended edit again.
-- A local stdio client must be able to execute `bridge/run` on Linux. In a container, remote workspace or WSL, install the repository and solvers in the environment running the client. Check `XDG_DATA_HOME` there. Running the launcher manually waits for protocol input; use `./bridge/setup --check` for diagnostics.
+- In a container, remote workspace or WSL, install the repository and solvers in the environment running the client. Check `system_health.profile` there. Running the launcher manually waits for protocol input. For diagnostics run `uv run --no-project --python 3.11 bridge/setup.py --check`.

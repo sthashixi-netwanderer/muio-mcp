@@ -4,7 +4,7 @@ from contextlib import AsyncExitStack
 from functools import wraps
 
 import test_bridge
-from workspace import read, write
+from workspace import grid_files, read, write
 
 
 def connected(test):
@@ -47,7 +47,7 @@ class Metrics(unittest.IsolatedAsyncioTestCase):
             tables.setdefault('OV', {})[run] = [{'ObjectiveValue': cost}]
             tables.setdefault('ATE', {})[run] = [{'Tech': 'GAS', 'Emi': 'CO2', '2020': emissions + 1, '2021': -1},
                                                   {'Tech': 'GAS', 'Emi': 'CO2EQ', '2020': 7, '2021': 8}]
-        for file in (path / 'view').glob('R*.json'):
+        for file in grid_files(path / 'view'):
             file.unlink()
         write(path / 'view/R.json', tables)
         return path / 'view/R.json'

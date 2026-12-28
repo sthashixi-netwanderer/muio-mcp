@@ -12,7 +12,7 @@ Open and inspect a model
 ------------------------
 
 ``list_models``
-    List saved desktop models. Launch the AppImage once to seed an empty profile.
+    List studies in the local profile. Use create_model or import_backup for an empty profile.
     Optional: ``offset``, ``limit``.
 
 ``open_model``

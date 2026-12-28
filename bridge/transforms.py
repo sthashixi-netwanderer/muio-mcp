@@ -6,7 +6,7 @@ from copy import deepcopy
 from secrets import token_hex
 
 from intelligence import resolve_parameter
-from workspace import LOCAL, Model, desktop_name, label, read, write
+from workspace import LOCAL, Model, desktop_name, grid_files, label, read, write
 
 
 OPERATIONS = {'set', 'multiply', 'add', 'interpolate', 'compound_growth', 'copy_from',
@@ -355,7 +355,7 @@ def register(api):
             entries.append(clone)
             rebuild(model)
             copied = 0
-            for path in model.path.glob('R*.json'):
+            for path in grid_files(model.path):
                 tables = read(path)
                 changed = False
                 for scenarios in tables.values():

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, FiniteFloat
 
-from workspace import LOCAL, Model, desktop_name, write, read
+from workspace import LOCAL, Model, desktop_name, grid_files, write, read
 
 Code = Annotated[str, Field(pattern=r'^[A-Za-z][A-Za-z0-9_]{0,47}$')]
 Unit = Annotated[str, Field(pattern=r'^[\w%./ -]{1,32}$')]
@@ -45,9 +45,9 @@ def identity(row):
 def rebuild(model, *, slices=None, extend=False):
     from Classes.Case.CaseClass import Case
     # Merge defaults by dimension, since adding a link can reorder rows.
-    old = {p.name: read(p) for p in model.path.glob('R*.json')}
+    old = {p.name: read(p) for p in grid_files(model.path)}
     Case(model.path.name, model.config).createCase()
-    for path in model.path.glob('R*.json'):
+    for path in grid_files(model.path):
         tables = read(path)
         for param, scenarios in tables.items():
             for scenario, rows in scenarios.items():

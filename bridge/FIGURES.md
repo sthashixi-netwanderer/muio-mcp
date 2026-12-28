@@ -1,6 +1,6 @@
 # Offline research figures
 
-All three MCP tools write new files under `$XDG_DATA_HOME/muio/bridge/figures/` (default `~/.local/share/muio/bridge/figures/`). Open `files[0]` or `uri` in a browser. The files work offline, survive closing MUIO and leave the working copy unchanged. **Review embedded data before sharing**: a figure can contain observations outside the visible plot, including raw samples and source details.
+All three MCP tools write new files under `bridge/figures/` inside `system_health.profile`. Open `files[0]` or `uri` in a browser. The files work offline, survive closing MUIO and leave the working copy unchanged. **Review embedded data before sharing**: a figure can contain observations outside the visible plot, including raw samples and source details.
 
 `export_dashboard` and `export_experiment_figure` read saved data and return the byte count, model name and `source_revision`. Their interactive HTML requires JavaScript. **Download data (JSON)** saves the embedded observations. Narrow the selection if the payload exceeds 16 MiB.
 

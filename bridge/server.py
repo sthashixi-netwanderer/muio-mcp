@@ -210,7 +210,7 @@ def inventory() -> Result:
 
 @tool(annotations=READ_ONLY)
 def list_models(offset: Offset = 0, limit: Limit = 50) -> Result:
-    """List saved desktop models. Launch the AppImage once to seed an empty profile."""
+    """List studies in the local profile. Use create_model or import_backup for an empty profile."""
     names = sorted(p.name for p in workspace.store.glob('*')
                    if not p.is_symlink() and (p / 'genData.json').is_file())
     return page(names, offset, limit)
@@ -404,6 +404,8 @@ def set_run(run: str, active: list[str], expected_revision: str, description: De
     """Set ordered active scenarios, SC_0 first. Changing the order or membership clears run outputs."""
     desktop_name(run)
     source = workspace.model(expected_revision)
+    if run not in source.runs and run.casefold() in {r.casefold() for r in source.runs}:
+        raise ValueError('Run names must be distinct on case-insensitive filesystems')
     if not active or active[0] != 'SC_0' or len(set(active)) != len(active) or set(active) - source.scenarios.keys():
         raise ValueError('Use distinct scenario IDs starting with SC_0')
     previous = source.runs.get(run, {})

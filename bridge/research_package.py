@@ -12,7 +12,7 @@ from pydantic import Field
 import bridge_platform as platform
 from reports import matching_experiments
 from reproduce import checksums, digest, inspect
-from workspace import LOCAL, ROOT, move_new, read, write
+from workspace import LOCAL, ROOT, grid_files, move_new, read, write
 
 
 def build(ws, model, dest, runs, experiment_ids, include_sources, assumptions):
@@ -59,7 +59,7 @@ def build(ws, model, dest, runs, experiment_ids, include_sources, assumptions):
         for path in csv_dir.glob('*.csv'):
             shutil.copyfile(path, folder/'csv'/path.name)
         rows.append({k:manifest[k] for k in ('run','solver','solver_version','objective','scenario_order','fingerprints')})
-    for path in model.view.glob('R*.json'):
+    for path in grid_files(model.view):
         selected = {key:{r:data[r] for r in runs if r in data} for key,data in read(path).items()}
         if any(selected.values()):
             write(dest/'model/view'/path.name, selected)

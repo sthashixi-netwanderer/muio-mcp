@@ -2,31 +2,46 @@
 
 Run [MUIO 5.7](https://github.com/OSeMOSYS/MUIO) energy studies from a coding agent. This local [Model Context Protocol](https://modelcontextprotocol.io/) server lets an agent inspect a study, change assumptions in a working copy, run OSeMOSYS with CBC or GLPK, and explain the results with units and source information.
 
-**Linux · Python 3.11 · stdio · Apache-2.0**
+**Windows · macOS · Linux · Python 3.11 · stdio · Apache-2.0**
+
+[![Native MCP checks](https://github.com/sthashixi-netwanderer/muio-mcp/actions/workflows/native.yml/badge.svg?branch=main)](https://github.com/sthashixi-netwanderer/muio-mcp/actions/workflows/native.yml)
 
 [Configure your agent](docs/agents.md) · [Try CLEWs Demo](docs/demo.md) · [Tool reference](docs/reference.rst) · [Research workflows](bridge/README.md)
 
 ## Install
 
-You need Git, Bash, [uv](https://docs.astral.sh/uv/getting-started/installation/), GLPK (`glpsol`) and CBC (`cbc`). On Debian or Ubuntu, the solver packages are `glpk-utils` and `coinor-cbc`. On Arch Linux, install `glpk` and `coin-or-cbc`. Install both: GLPK generates the LP used by CBC.
+Install Git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and both solvers. GLPK (`glpsol`) generates the LP used by CBC (`cbc`). The bridge runs independently of the MUIO desktop. You can exchange trusted 5.7 ZIP backups with the Windows app.
+
+| Host | Solver installation | Default bridge profile |
+| --- | --- | --- |
+| Windows (PowerShell with Conda) | `conda create -n muio-solvers --override-channels -c conda-forge glpk coin-or-cbc` then `conda activate muio-solvers` | `%LOCALAPPDATA%\muio` |
+| macOS (Homebrew) | `brew install glpk cbc` | `~/Library/Application Support/muio` |
+| Debian / Ubuntu | `sudo apt install glpk-utils coinor-cbc` | `~/.local/share/muio` |
+| Arch Linux | `sudo pacman -S glpk coin-or-cbc` | `~/.local/share/muio` |
+
+Run the same commands in PowerShell, Bash or zsh:
 
 ```sh
 git clone https://github.com/sthashixi-netwanderer/muio-mcp.git
 cd muio-mcp
-./bridge/setup
+uv run --no-project --python 3.11 bridge/setup.py
 ```
 
-Setup creates `.linux/mcp-env`, installs [pinned dependencies](bridge/requirements.txt) and checks the MCP connection in a temporary profile. It prints the **absolute path to `bridge/run`**. Keep the checkout in place. Use `./bridge/setup --check` to repeat the checks offline.
+Setup detects the OS and CPU architecture, checks the solver paths, installs [pinned packages](bridge/requirements.txt) into `.muio/mcp-env` (`.linux/mcp-env` on Linux), and probes the server in a temporary profile. **Use the `command` and `args` on the final line** to register your agent. Keep the checkout in place. On macOS and Linux you can also run `./bridge/setup`. Add `--check` to check an existing installation.
+
+The [native tests](bridge/test_portability.py) cover stdio, both solvers, worker locks, publication and ZIP transfer. Other Unix variants are unverified. On a host without exclusive file publication, affected operations stop to protect existing studies. Check `system_health` for the actual profile, solver versions and platform capabilities.
 
 ## Connect a coding agent
 
-From the repository root, **pick one** command. Review any existing registration named `muio` first.
+**Windows:** use the [PowerShell registration examples](docs/agents.md#windows-powershell). Start the agent from the same activated Conda shell, or make the solvers available to the agent on `PATH`.
+
+**macOS and Linux:** from the repository root, pick one command. Review any existing registration named `muio` first.
 
 | Client | Register | Check |
 | --- | --- | --- |
-| OpenCode v2 | `opencode mcp add muio -- "$(realpath bridge/run)"` | `opencode mcp list` |
-| Codex CLI | `codex mcp add muio -- "$(realpath bridge/run)"` | `codex mcp get muio` |
-| Claude Code | `claude mcp add --scope local --transport stdio muio -- "$(realpath bridge/run)"` | `claude mcp get muio` |
+| OpenCode v2 | `opencode mcp add muio -- "$PWD/bridge/run"` | `opencode mcp list` |
+| Codex CLI | `codex mcp add muio -- "$PWD/bridge/run"` | `codex mcp get muio` |
+| Claude Code | `claude mcp add --scope local --transport stdio muio -- "$PWD/bridge/run"` | `claude mcp get muio` |
 
 OpenCode and Claude Code use the current project for these commands. Codex registers the server for your user. See the [agent guide](docs/agents.md) for other projects, Cursor, VS Code, timeouts and approval settings.
 
@@ -49,9 +64,9 @@ The server exposes **129 tools, six resources, three resource templates and seve
 
 ## Data and permissions
 
-- Save desktop changes first. The server reads `$XDG_DATA_HOME/muio/DataStorage` (default `~/.local/share/muio/DataStorage`). Edits happen on a temporary copy. Checkpoint, export or publish under a new name before disconnecting. Detached jobs may keep running.
+- Save desktop changes first. The server reads `DataStorage` inside the profile above. Setting `XDG_DATA_HOME` overrides the base directory on all systems; the server appends `muio`. Edits happen on a temporary copy. Checkpoint, export or publish before disconnecting. Detached jobs may keep running.
 - Your agent can send tool results to its AI provider. Review client settings before opening a confidential study. Keep approval prompts on for edits, large jobs, exports, publication and downloads.
-- External retrieval requires a preview and a human click in a local Zenity dialog. Offline analysis works without Zenity. For reports without the optional document tools, request `formats=["csv","md","json","html"]`.
+- External retrieval requires a preview and a human click in a Windows message box, macOS dialog or Linux Zenity dialog. Offline analysis works without a desktop. For reports without optional document tools, request `formats=["csv","md","json","html"]`.
 
 ## Development and attribution
 

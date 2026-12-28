@@ -28,6 +28,11 @@ def write(path, data):
     path.write_text(json.dumps(data, allow_nan=False, indent=2), encoding='utf-8')
 
 
+def grid_files(folder):
+    # Windows globs also match resData.json, which contains run metadata.
+    return (p for p in folder.glob('R*.json') if p.name.startswith('R') and p.name.endswith('.json'))
+
+
 def clone_file(source, destination):
     """Use filesystem copy-on-write where available; never share writable inodes."""
     if platform.system() == 'Linux' and os.stat(source).st_size >= 128 * 1024:
@@ -171,6 +176,8 @@ class Model:
         self.scenarios = unique(self.config['osy-scenarios'], 'ScenarioId')
         self.run_data = read(self.view / 'resData.json')
         self.runs = unique(self.run_data['osy-cases'], 'Case')
+        if len({run.casefold() for run in self.runs}) != len(self.runs):
+            raise ValueError('Run names must be distinct on case-insensitive filesystems')
         for run, data in self.runs.items():
             label(run)
             if unique(data['Scenarios'], 'ScenarioId').keys() - self.scenarios.keys():
@@ -204,7 +211,7 @@ class Model:
         for name in runs:
             (self.run_path(name) / 'csv').mkdir(parents=True)
             self.runs[name]['Runtime'] = ''
-        for file in self.view.glob('R*.json'):
+        for file in grid_files(self.view):
             if all_runs:
                 file.unlink()
             else:
@@ -220,7 +227,7 @@ class Model:
         # Snapshots have distinct paths. Include file identity and timestamps for
         # rewrites within a staged solve and for desktop-originated tables.
         stamps = []
-        for path in sorted(self.view.glob('R*.json')):
+        for path in sorted(grid_files(self.view)):
             stat = path.stat()
             stamps.append((path.resolve(), stat.st_ino, stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns))
         return _result_index(tuple(stamps))

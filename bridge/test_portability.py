@@ -11,12 +11,24 @@ from unittest.mock import patch
 
 import jobs
 import test_bridge
+import test_durable_jobs
 import test_phase_two
 from job_store import claim
-from workspace import Workspace, label, move_new
+from workspace import Model, Workspace, label, move_new, write
 
 
 class PlatformTests(unittest.TestCase):
+    def test_case_insensitive_glob_excludes_run_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            view = root / 'view'
+            view.mkdir()
+            write(root/'genData.json', {'osy-scenarios': []})
+            write(view/'resData.json', {'osy-cases': [{'Case': 'REF', 'Scenarios': []}]})
+            write(view/'R.json', {'OV': {'REF': []}})
+            with patch.object(Path, 'glob', return_value=list(view.iterdir())):
+                self.assertEqual(list(Model(root).result_index()), [('REF', 'OV')])
+
     def test_native_profiles_and_explicit_override(self):
         home = Path.home()
         for system, base in [('Darwin', home/'Library/Application Support'),
@@ -62,6 +74,8 @@ class PlatformTests(unittest.TestCase):
 
 
 class NativeStudy(unittest.IsolatedAsyncioTestCase):
+    folder = test_durable_jobs.DurableJobs.folder
+    until = test_durable_jobs.DurableJobs.until
     call = test_bridge.BridgeTest.call
     error = test_bridge.BridgeTest.error
     edit = test_phase_two.ResearchTools.edit
@@ -77,14 +91,19 @@ class NativeStudy(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(health['exclusive_publish'])
             self.assertTrue(all(s['version'] for s in health['solvers'].values()), health)
             await test_phase_two.ResearchTools.tiny(self)
+            await self.error('set_run', run='ref', active=['SC_0'], expected_revision=self.rev)
+            await self.error('branch_scenario', source_run='REF', name='Ref', expected_revision=self.rev)
             solved = await self.call('solve', run='REF', solver='cbc', expected_revision=self.rev)
             self.rev = solved['revision']
-            batch = await self.call('submit_solve', runs=['REF'], solver='glpk', expected_revision=self.rev, wait=True)
-            self.assertEqual(batch['status'], 'completed', batch)
-            self.assertAlmostEqual(batch['results'][0]['objective'], solved['objective'], places=5)
             await self.call('publish', name='Portable Study', expected_revision=self.rev)
             await self.error('publish', name='Portable Study', expected_revision=self.rev)
             await self.call('export_backup', name='Sample', expected_revision=self.rev)
             await self.call('close_model', expected_revision=self.rev)
             result = await self.call('import_backup', name='Sample')
             self.assertEqual(result['model'], 'Sample')
+            job = await self.call('submit_solve', runs=['REF'], solver='glpk', expected_revision=result['revision'],
+                                  scheduled_at=test_durable_jobs.later(3))
+        # No server connection remains to advance the queue or launch a replacement.
+        batch = await self.until(job['job_id'], lambda state: state['status'] == 'completed', timeout=60)
+        self.assertEqual(batch['attempt'], 1)
+        self.assertAlmostEqual(batch['results'][0]['objective'], solved['objective'], places=5)
