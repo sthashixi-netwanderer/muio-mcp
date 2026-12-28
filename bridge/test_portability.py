@@ -79,6 +79,43 @@ class PlatformTests(unittest.TestCase):
                 self.assertEqual(held(), 'True')
             self.assertEqual(held(), 'False')
 
+    def test_worker_releases_slot_before_process_shutdown(self):
+        # A submission between the last queue scan and process exit must be
+        # able to claim this slot, even with a venv redirector on Windows.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'bridge').mkdir()
+            (root / 'bridge/server.py').write_text('''
+import os, sys, time
+from pathlib import Path
+import mcp
+fd = int(sys.argv[-1])
+if os.name == 'nt':
+    import msvcrt
+    fd = msvcrt.open_osfhandle(fd, os.O_RDWR | os.O_BINARY)
+os.close(fd)
+Path('released').touch()
+end = time.monotonic() + 15
+while not Path('done').exists() and time.monotonic() < end:
+    time.sleep(.02)
+''')
+            import time
+            lock = root / 'slot.lock'
+            with claim(lock) as lease, patch('workspace.ROOT', root):
+                worker = jobs._spawn(lease)
+            try:
+                deadline = time.monotonic() + 15
+                while not (root / 'released').exists():
+                    self.assertIsNone(worker.poll(), 'worker failed to start in the installed environment')
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(.02)
+                slot = claim(lock)
+                self.assertIsNotNone(slot, 'another process retained the retiring worker slot')
+                slot.close()
+            finally:
+                (root / 'done').touch()
+                worker.wait(timeout=20)
+
 
 class NativeStudy(unittest.IsolatedAsyncioTestCase):
     folder = test_durable_jobs.DurableJobs.folder
